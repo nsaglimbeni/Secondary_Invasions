@@ -505,40 +505,181 @@ W_df <- Desired_W_df %>%
 W_df_26 <- W_df %>%
   filter(Year == "2026")
 
-ggboxplot(W_df_26, "Cover_Type", "Relative_Cover", fill = "Dominant_Cover", facet.by = "Primary_Treat", add = "jitter", add.params = list(color = "Dominant_Cover"))
+#ggboxplot(W_df_26, "Cover_Type", "Relative_Cover", fill = "Dominant_Cover", facet.by = "Primary_Treat", add = "jitter", add.params = list(color = "Dominant_Cover"))
 
 W_df_controls <- Desired_W_df %>%
   left_join(Secondary_W_df) %>% 
   filter(Block_Name != "WHN1") %>% #removing high native blocks
   filter(Block_Name != "WHN2") %>%
   mutate(Primary_Treat = case_when(Primary_Treat == "NONE" ~ "Control", T ~ Primary_Treat)) %>%
-  pivot_longer(cols = c(Desired_Rel_Cover, Secondary_Rel_Cover, CAED_Rel_Cover), names_to = "Cover_Type", values_to = "Relative_Cover")
+  pivot_longer(cols = c(Desired_Rel_Cover, Secondary_Rel_Cover, CAED_Rel_Cover), names_to = "Cover_Type", values_to = "Relative_Cover") %>%
+  mutate(Secondary_Treat = case_when(Primary_Treat == "Control" ~ "Control", T ~ Secondary_Treat))
+```
 
+```{r visualizaitons}
 W_Gly <- W_df_controls %>%
-  filter(Primary_Treat == "GLY" | Primary_Treat == "Control")
+  filter(Primary_Treat == "GLY" | Primary_Treat == "Control") %>%
+  mutate(Primary_Treat = factor(Primary_Treat, levels = c("GLY", "Control")))
 
 W_VAST <- W_df_controls %>%
-  filter(Primary_Treat == "VAST" | Primary_Treat == "Control")
+  filter(Primary_Treat == "VAST" | Primary_Treat == "Control") %>%
+  mutate(Primary_Treat = factor(Primary_Treat, levels = c("VAST", "Control")))
 
 W_SOLAR <- W_df_controls %>%
-  filter(Primary_Treat == "SOLAR" | Primary_Treat == "Control")
+  filter(Primary_Treat == "SOLAR" | Primary_Treat == "Control") %>%
+  mutate(Primary_Treat = factor(Primary_Treat, levels = c("SOLAR", "Control")))
 
-ggline(W_Gly, "Year", "Relative_Cover", facet.by = "Cover_Type", add = "mean", linetype = "Primary_Treat", color = "Secondary_Treat") + coord_cartesian(ylim = c(0,1))
+ggline(W_Gly, "Year", "Relative_Cover", facet.by = "Cover_Type", add = "mean", linetype = "Secondary_Treat", color = "Primary_Treat", palette = c("#34749C", "grey"), linewidth = 1) + coord_cartesian(ylim = c(0,1)) + scale_linetype_manual(values = c("Control" = "dotted", "GLY" = "solid", "NONE" = "dashed"))
 
-ggline(W_VAST, "Year", "Relative_Cover", facet.by = "Cover_Type", add = "mean", linetype = "Primary_Treat", color = "Secondary_Treat") + coord_cartesian(ylim = c(0,1))
+ggline(W_VAST, "Year", "Relative_Cover", facet.by = "Cover_Type", add = "mean", linetype = "Secondary_Treat", color = "Primary_Treat", palette = c("#DA7842", "grey"), linewidth = 1) + coord_cartesian(ylim = c(0,1)) + scale_linetype_manual(values = c("Control" = "dotted", "GLY" = "solid", "NONE" = "dashed"))
 
-ggline(W_SOLAR, "Year", "Relative_Cover", facet.by = "Cover_Type", add = "mean", linetype = "Primary_Treat", color = "Secondary_Treat") + coord_cartesian(ylim = c(0,1))
+ggline(W_SOLAR, "Year", "Relative_Cover", facet.by = "Cover_Type", add = "mean", linetype = "Secondary_Treat", color = "Primary_Treat", palette = c("#65A542", "grey"), linewidth = 1) + coord_cartesian(ylim = c(0,1)) + scale_linetype_manual(values = c("Control" = "dotted", "GLY" = "solid", "NONE" = "dashed"))
 
 # ggline(W_df, "Year", "Desired_Rel_Cover", color = "Primary_Treat", add = "mean", facet.by = c("Secondary_Treat", "DIP_Treat"), linetype = "Native_Treat")
 # ggline(W_df, "Year", "Secondary_Rel_Cover", color = "Primary_Treat", add = "mean", facet.by = c("Secondary_Treat", "DIP_Treat"), linetype = "Native_Treat")
 # ggline(W_df, "Year", "CAED_Rel_Cover", color = "Primary_Treat", add = "mean", facet.by = c("Secondary_Treat", "DIP_Treat"), linetype = "Native_Treat")
 ```
 
-
 ```{r models}
+#not sure how to incorporate controls into model yet...first looking at treatments
+# W_df_controls_model <- Desired_W_df %>%
+#   left_join(Secondary_W_df) %>% 
+#   filter(Block_Name != "WHN1") %>% #removing high native blocks
+#   filter(Block_Name != "WHN2") %>%
+#   mutate(Primary_Treat = case_when(Primary_Treat == "NONE" ~ "Control", T ~ Primary_Treat))  %>%
+#   mutate(Secondary_Treat = case_when(Primary_Treat == "Control" ~ "Control", T ~ Secondary_Treat)) %>%
+#   mutate(Native_Treat = case_when(Primary_Treat == "Control" ~ "Control", T ~ Native_Treat)) %>%
+#   mutate(DIP_Treat = case_when(Primary_Treat == "Control" ~ "Control", T ~ DIP_Treat)) %>%
+#   mutate(Primary_Treat = factor(Primary_Treat)) %>%
+#   mutate(Secondary_Treat = factor(Secondary_Treat)) %>%
+#   mutate(DIP_Treat = factor(DIP_Treat)) %>%
+#   mutate(Native_Treat = factor(Native_Treat))
+# 
+# contrasts(W_df_controls_model$Primary_Treat) <- contr.sum
+# contrasts(W_df_controls_model$Secondary_Treat) <- contr.sum
+# contrasts(W_df_controls_model$DIP_Treat) <- contr.sum
+# contrasts(W_df_controls_model$Native_Treat) <- contr.sum
+
+W_df_NOcontrols_model <- W_df_controls_model %>%
+  filter(Primary_Treat != "Control") %>%
+  filter(Primary_Treat != "SOLAR") %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) %>% 
+  mutate(Primary_Treat = factor(Primary_Treat)) %>%
+  mutate(Secondary_Treat = factor(Secondary_Treat)) %>%
+  mutate(DIP_Treat = factor(DIP_Treat)) %>%
+  mutate(Native_Treat = factor(Native_Treat))
+
+contrasts(W_df_NOcontrols_model$Primary_Treat) <- contr.sum
+contrasts(W_df_NOcontrols_model$Secondary_Treat) <- contr.sum
+contrasts(W_df_NOcontrols_model$DIP_Treat) <- contr.sum
+contrasts(W_df_NOcontrols_model$Native_Treat) <- contr.sum
+
 #this is not the right model...but moving in the right direction
-beta_model_wet <- glmmTMB(Desired_Rel_Cover ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat) + (1|Block_Name/Subplot), data = W_df, family = beta_family(link = "logit"), dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat))
+#using beta for relative cover because 0 < data < 1
+
+beta_model_wet <- glmmTMB(Desired_Rel_Cover ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat) + (1|Block_Name/Subplot), data = W_df_NOcontrols_model, family = beta_family(link = "logit"), dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat))
+
+#dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat)
 
 summary(beta_model_wet)
+performance::check_model(beta_model_wet)
+
+emm_b_wet <- pairs(emmeans::emmeans(beta_model_wet, ~ Primary_Treat | Secondary_Treat * Year, type = "response"), by = "Year",  adjust = "tukey", type = "response")
+summary(emm_b_wet)
+
+emm_b_wet_stats <- as.data.frame(emmeans::emmeans(beta_model_wet, specs = "Primary_Treat", by = c("Secondary_Treat", "Year"))) %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) 
+
+emm_b_wet_plot <- as.data.frame(emmeans::emmeans(beta_model_wet, specs = "Primary_Treat", by = c("Secondary_Treat", "Year"), type = "response")) %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) 
+
+#CAED 
+
+beta_model_wet_caed <- glmmTMB(CAED_Rel_Cover ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat) + (1|Block_Name/Subplot), data = W_df_NOcontrols_model, family = beta_family(link = "logit"), dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat))
+
+#dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat)
+
+emm_b_wet_caed <- pairs(emmeans::emmeans(beta_model_wet_caed, ~ Primary_Treat | Secondary_Treat * Year, type = "response"), by = "Year",  adjust = "tukey", type = "response")
+summary(emm_b_wet)
+
+emm_b_wet_stats_caed <- as.data.frame(emmeans::emmeans(beta_model_wet_caed, specs = "Primary_Treat", by = c("Secondary_Treat", "Year"))) %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) 
+
+emm_b_wet_plot_caed <- as.data.frame(emmeans::emmeans(beta_model_wet_caed, specs = "Primary_Treat", by = c("Secondary_Treat", "Year"), type = "response")) %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) 
+
+#Sec_INV
+
+beta_model_wet_Sec <- glmmTMB(Secondary_Rel_Cover ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat) + (1|Block_Name/Subplot), data = W_df_NOcontrols_model, family = beta_family(link = "logit"), dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat))
+
+#dispformula = ~ Year*(Primary_Treat + Secondary_Treat + DIP_Treat + Native_Treat)
+
+emm_b_wet_Sec <- pairs(emmeans::emmeans(beta_model_wet_Sec, ~ Primary_Treat | Secondary_Treat * Year, type = "response"), by = "Year",  adjust = "tukey", type = "response")
+summary(emm_b_wet)
+
+emm_b_wet_stats_Sec <- as.data.frame(emmeans::emmeans(beta_model_wet_Sec, specs = "Primary_Treat", by = c("Secondary_Treat", "Year"))) %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) 
+
+emm_b_wet_plot_Sec <- as.data.frame(emmeans::emmeans(beta_model_wet_Sec, specs = "Primary_Treat", by = c("Secondary_Treat", "Year"), type = "response")) %>%
+  mutate(PrimXsec = paste(Primary_Treat, Secondary_Treat, sep = "x")) 
 ```
 
+```{r figures}
+#desired species
+
+Sec_Inv_BetaDis <- ggboxplot(W_df_NOcontrols_model, "Year", "Desired_Rel_Cover", fill = "PrimXsec", add = c("jitter"), add.params = list(alpha = 0.2, color = "PrimXsec"), palette = c("forestgreen", "lightgreen", "blue", "lightblue"), ylab = "Desired Species Relative Cover", alpha = 0.2, xlab = F) + theme(legend.position = c(0.33,0.84), legend.background = element_rect(fill = "transparent"), text = element_text(size = 10)) + coord_cartesian(ylim = c(0,1)) +
+  geom_point(data = emm_b_wet_plot, aes(x = Year, y=response, color = PrimXsec), size =3, position = position_dodge(0.8)) +
+  geom_errorbar(
+    data = emm_b_wet_plot,
+    aes(Year, response, ymin = response - SE, ymax = response + SE, color = PrimXsec), position = position_dodge(0.8),
+    width = .2
+  ) + geom_vline(xintercept = 1.5, linetype = "dashed")
+
+Sec_Inv_BetaDis <- ggpar(Sec_Inv_BetaDis, legend.title = "Primary Treatment x\n Secondary Treatment")
+
+Sec_Inv_BetaDis
+
+#facet by primary treatment
+# Sec_Inv_BetaDis_2 <- ggboxplot(W_df_NOcontrols_model, "Year", "Desired_Rel_Cover", fill = "PrimXsec", add = c("jitter"), add.params = list(alpha = 0.2, color = "PrimXsec"), palette = c("forestgreen", "lightgreen", "blue", "lightblue"), ylab = "Desired Species Relative Cover", alpha = 0.2, xlab = F, facet.by = "Primary_Treat") + theme(legend.position = c(0.33,0.84), legend.background = element_rect(fill = "transparent"), text = element_text(size = 10)) + coord_cartesian(ylim = c(0,1)) +
+#   geom_point(data = emm_b_wet_plot, aes(x = Year, y=response, color = PrimXsec), size =3, position = position_dodge(0.8)) +
+#   geom_errorbar(
+#     data = emm_b_wet_plot,
+#     aes(Year, response, ymin = response - SE, ymax = response + SE, color = PrimXsec), position = position_dodge(0.8),
+#     width = .2
+#   ) + geom_vline(xintercept = 1.5, linetype = "dashed") 
+# 
+# Sec_Inv_BetaDis_2 <- ggpar(Sec_Inv_BetaDis_2, legend.title = "Primary Treatment x\n Secondary Treatment")
+# 
+# Sec_Inv_BetaDis_2
+
+#ggsave("figs/IP_Reionvasion_BetaDis.png", IP_Reionvasion_BetaDis, dpi = 300, width = 6.5, height = 4)
+
+Sec_Inv_BetaDis_3 <- ggboxplot(W_df_NOcontrols_model, "Year", "CAED_Rel_Cover", fill = "PrimXsec", add = c("jitter"), add.params = list(alpha = 0.2, color = "PrimXsec"), palette = c("forestgreen", "lightgreen", "blue", "lightblue", "#B25628", "#E7AD8A"), ylab = "C. edulis Relative Cover", alpha = 0.2, xlab = F) + theme(legend.position = c(0.33,0.84), legend.background = element_rect(fill = "transparent"), text = element_text(size = 10)) + coord_cartesian(ylim = c(0,1)) +
+  geom_point(data = emm_b_wet_plot_caed, aes(x = Year, y=response, color = PrimXsec), size =3, position = position_dodge(0.8)) +
+  geom_errorbar(
+    data = emm_b_wet_plot_caed,
+    aes(Year, response, ymin = response - SE, ymax = response + SE, color = PrimXsec), position = position_dodge(0.8),
+    width = .2
+  ) + geom_vline(xintercept = 1.5, linetype = "dashed") 
+
+Sec_Inv_BetaDis_3 <- ggpar(Sec_Inv_BetaDis_3, legend.title = "Primary Treatment x\n Secondary Treatment")
+
+Sec_Inv_BetaDis_3
+
+Sec_Inv_BetaDis_4 <- ggboxplot(W_df_NOcontrols_model, "Year", "Secondary_Rel_Cover", fill = "PrimXsec", add = c("jitter"), add.params = list(alpha = 0.2, color = "PrimXsec"), palette = c("forestgreen", "lightgreen", "blue", "lightblue"), ylab = "Secondary Invader Relative Cover", alpha = 0.2, xlab = F) + theme(legend.position = c(0.33,0.84), legend.background = element_rect(fill = "transparent"), text = element_text(size = 10)) + coord_cartesian(ylim = c(0,1)) +
+  geom_point(data = emm_b_wet_plot_Sec, aes(x = Year, y=response, color = PrimXsec), size =3, position = position_dodge(0.8)) +
+  geom_errorbar(
+    data = emm_b_wet_plot_Sec,
+    aes(Year, response, ymin = response - SE, ymax = response + SE, color = PrimXsec), position = position_dodge(0.8),
+    width = .2
+  ) + geom_vline(xintercept = 1.5, linetype = "dashed") 
+
+Sec_Inv_BetaDis_4 <- ggpar(Sec_Inv_BetaDis_4, legend.title = "Primary Treatment x\n Secondary Treatment")
+
+Sec_Inv_BetaDis_4
+
+Secondary_Fig <- ggarrange(Sec_Inv_BetaDis_3, Sec_Inv_BetaDis, Sec_Inv_BetaDis_4, ncol = 1, common.legend = T, legend = "right")
+Secondary_Fig
+
+ggsave("figs/Sec_Inv_BetaDis.png", Secondary_Fig, dpi = 300, width = 8, height = 6.5)
+```
